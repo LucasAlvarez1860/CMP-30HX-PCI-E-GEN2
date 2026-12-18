@@ -5,6 +5,22 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.1] - unreleased
+
+### Fixed
+- `phy_gen2_injector.c`: `pci_upstream_bridge()` returns a borrowed pointer;
+  the erroneous `pci_dev_put(root)` calls (success and error paths) were
+  removed, fixing a refcount underflow on the root port.
+- `phy_gen2_injector.c`: every error path after `pci_enable_device()` now goes
+  through a single `out_release` label (unmap BAR0, `pci_disable_device()`,
+  `pci_dev_put()`, `st.pdev = NULL`), so the device is no longer left enabled
+  and `st.pdev` can no longer be put twice (init error / already-Gen2 path
+  followed by `rmmod`).
+- ShellCheck: SC2231 (`install.sh`), SC2034 (`detect.sh`), SC2010
+  (`tests/installer/run_tests.sh`) plus SC2337/SC2336 reported by newer
+  ShellCheck releases. No global exclusions were added.
+- `shfmt -d -i 4` now clean on all CI-listed scripts.
+
 ## [2.0.0] - unreleased (release candidate)
 
 ### Added

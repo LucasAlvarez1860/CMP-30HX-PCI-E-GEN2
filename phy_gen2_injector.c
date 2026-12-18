@@ -586,7 +586,7 @@ static int __init phy_init(void)
 	/* 3. validate the device */
 	ret = phy_validate_device(st.pdev);
 	if (ret)
-		goto out_put;
+		goto out_release;
 
 	/* 4. report link state; no-op if already Gen2 */
 	phy_report_link(st.pdev, "initial");
@@ -600,7 +600,7 @@ static int __init phy_init(void)
 			pr_info("phy_gen2: link already at Gen2 (LnkSta=0x%04x), nothing to do\n",
 				lnksta);
 			ret = 0;
-			goto out_put;
+			goto out_release;
 		}
 	}
 
@@ -609,14 +609,14 @@ static int __init phy_init(void)
 	ret = pci_enable_device(st.pdev);
 	if (ret) {
 		pr_err("phy_gen2: pci_enable_device failed (%d)\n", ret);
-		goto out_put;
+		goto out_release;
 	}
 	st.enabled = true;
 
 	/* 6. map BAR0 (validated length, tracked mapping type) */
 	ret = phy_map_bar0(st.pdev);
 	if (ret)
-		goto out_put;
+		goto out_release;
 
 	/* 6. wait for nvidia init to complete */
 	if (init_delay_ms > 0) {
@@ -630,7 +630,7 @@ static int __init phy_init(void)
 	    !strcmp(st.pdev->driver->name, "nvidia")) {
 		pr_err("phy_gen2: strict_bar0=1 and nvidia driver is bound; refusing to write\n");
 		ret = -EPERM;
-		goto out_unmap;
+		goto out_release;
 	}
 
 	/* 8. snapshot: no injection without a saved recovery point */
@@ -638,14 +638,14 @@ static int __init phy_init(void)
 	if (ret) {
 		pr_err("phy_gen2: snapshot failed (%d); aborting without writes\n",
 		       ret);
-		goto out_unmap;
+		goto out_release;
 	}
 
 	/* 9. dry run stops here: state reported, nothing written */
 	if (dry_run) {
 		pr_info("phy_gen2: DRY RUN complete - snapshot OK, no writes performed\n");
 		ret = 0;
-		goto out_unmap;
+		goto out_release;
 	}
 
 	/* 10. inject */
@@ -655,7 +655,10 @@ static int __init phy_init(void)
 		goto out_rollback;
 	}
 
-	/* 11. retrain loop: alternate GPU and root port */
+	/* 11. retrain loop: alternate GPU and root port.
+	 * pci_upstream_bridge() returns a borrowed pointer (no refcount
+	 * increment), so root must NOT be released with pci_dev_put().
+	 */
 	root = pci_upstream_bridge(st.pdev);
 	if (root && root->hdr_type == PCI_HEADER_TYPE_BRIDGE)
 		pr_info("phy_gen2: root port %s found\n", pci_name(root));
@@ -671,8 +674,6 @@ static int __init phy_init(void)
 			pr_info("phy_gen2: *** SUCCESS! Link at Gen2 (5.0 GT/s) after %d attempts ***\n",
 				attempt);
 			phy_report_link(st.pdev, "final");
-			if (root)
-				pci_dev_put(root);
 			/* module stays loaded: mapping and reference held
 			 * until rmmod, where phy_exit() can restore */
 			return 0;
@@ -691,13 +692,16 @@ out_rollback:
 			pr_err("phy_gen2: recovery INCOMPLETE (%d registers not restored)\n",
 			       -rb);
 	}
-out_unmap:
+out_release:
 	phy_unmap_bar0();
-out_put:
-	if (root)
-		pci_dev_put(root);
-	if (st.pdev)
+	if (st.enabled && st.pdev) {
+		pci_disable_device(st.pdev);
+		st.enabled = false;
+	}
+	if (st.pdev) {
 		pci_dev_put(st.pdev);
+		st.pdev = NULL;
+	}
 	return ret;
 }
 
@@ -716,12 +720,14 @@ static void __exit phy_exit(void)
 	}
 
 	phy_unmap_bar0();
-	if (st.enabled) {
+	if (st.enabled && st.pdev) {
 		pci_disable_device(st.pdev);
 		st.enabled = false;
 	}
-	if (st.pdev)
+	if (st.pdev) {
 		pci_dev_put(st.pdev);
+		st.pdev = NULL;
+	}
 	pr_info("phy_gen2: module unloaded\n");
 }
 

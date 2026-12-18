@@ -122,7 +122,7 @@ SERVICE_ENABLED=false
 SERVICE_ACTIVE=false
 if have systemctl; then
     systemctl is-enabled phy-gen2-injector >/dev/null 2>&1 && SERVICE_ENABLED=true
-    systemctl is-active  phy-gen2-injector >/dev/null 2>&1 && SERVICE_ACTIVE=true
+    systemctl is-active phy-gen2-injector >/dev/null 2>&1 && SERVICE_ACTIVE=true
 fi
 
 SECURE_BOOT="unknown"
@@ -173,7 +173,7 @@ if [ "$JSON" = true ]; then
 
             gen2_active=false
             case "$cur_speed" in
-                *"5.0"*) gen2_active=true ;;
+            *"5.0"*) gen2_active=true ;;
             esac
 
             printf '    {\n'
@@ -186,7 +186,7 @@ if [ "$JSON" = true ]; then
             printf '      "driver": "%s",\n' "$(json_escape "$drv")"
             printf '      "gen2_active": %s\n' "$gen2_active"
             printf '    }'
-        done <<< "$GPU_BDFS"
+        done <<<"$GPU_BDFS"
     fi
     printf '\n  ],\n'
 
@@ -221,7 +221,7 @@ if [ "$JSON" = true ]; then
             [ "$first_err" = true ] || printf ', '
             first_err=false
             printf '"%s"' "$(json_escape "$line")"
-        done <<< "$DMESG_ERRORS"
+        done <<<"$DMESG_ERRORS"
     fi
     printf ']\n'
     printf '}\n'
@@ -252,10 +252,10 @@ else
         echo "    Driver:       $drv"
         cur_speed="$(read_sysfs "/sys/bus/pci/devices/$bdf/current_link_speed")"
         case "$cur_speed" in
-            *"5.0"*) echo "    Gen2:       ACTIVE (5.0 GT/s)" ;;
-            *)       echo "    Gen2:       not active ($cur_speed)" ;;
+        *"5.0"*) echo "    Gen2:       ACTIVE (5.0 GT/s)" ;;
+        *) echo "    Gen2:       not active ($cur_speed)" ;;
         esac
-    done <<< "$GPU_BDFS"
+    done <<<"$GPU_BDFS"
 fi
 echo ""
 echo "[NVIDIA driver]"

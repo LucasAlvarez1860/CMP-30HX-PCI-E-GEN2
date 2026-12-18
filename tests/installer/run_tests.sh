@@ -21,9 +21,18 @@ PASSED=0
 FAILED=0
 SKIPPED=0
 
-pass() { printf '  \033[0;32mPASS\033[0m: %s\n' "$1"; PASSED=$((PASSED + 1)); }
-fail() { printf '  \033[0;31mFAIL\033[0m: %s\n' "$1"; FAILED=$((FAILED + 1)); }
-skip() { printf '  \033[0;33mSKIP\033[0m: %s\n' "$1"; SKIPPED=$((SKIPPED + 1)); }
+pass() {
+    printf '  \033[0;32mPASS\033[0m: %s\n' "$1"
+    PASSED=$((PASSED + 1))
+}
+fail() {
+    printf '  \033[0;31mFAIL\033[0m: %s\n' "$1"
+    FAILED=$((FAILED + 1))
+}
+skip() {
+    printf '  \033[0;33mSKIP\033[0m: %s\n' "$1"
+    SKIPPED=$((SKIPPED + 1))
+}
 
 # ------------------------------------------------------------------
 # Sandbox setup: fake commands + overridable paths
@@ -33,11 +42,11 @@ SANDBOX=""
 new_sandbox() {
     SANDBOX="$(mktemp -d)"
     mkdir -p "$SANDBOX/bin" "$SANDBOX/etc" "$SANDBOX/src" \
-             "$SANDBOX/modules" "$SANDBOX/varlib" "$SANDBOX/localbin" \
-             "$SANDBOX/udev"
+        "$SANDBOX/modules" "$SANDBOX/varlib" "$SANDBOX/localbin" \
+        "$SANDBOX/udev"
 
     # Fake lspci: prints the contents of $SANDBOX/lspci_gpus (empty = none)
-    cat > "$SANDBOX/bin/lspci" <<'EOF'
+    cat >"$SANDBOX/bin/lspci" <<'EOF'
 #!/bin/bash
 [ -f "$SANDBOX/lspci_gpus" ] && cat "$SANDBOX/lspci_gpus"
 exit 0
@@ -45,7 +54,7 @@ EOF
     chmod +x "$SANDBOX/bin/lspci"
 
     # Fake mokutil: prints $SANDBOX/mokutil_state for --sb-state
-    cat > "$SANDBOX/bin/mokutil" <<'EOF'
+    cat >"$SANDBOX/bin/mokutil" <<'EOF'
 #!/bin/bash
 if [ "${1:-}" = "--sb-state" ] && [ -f "$SANDBOX/mokutil_state" ]; then
     cat "$SANDBOX/mokutil_state"
@@ -55,7 +64,7 @@ EOF
     chmod +x "$SANDBOX/bin/mokutil"
 
     # Fake dkms: prints $SANDBOX/dkms_status for "status"
-    cat > "$SANDBOX/bin/dkms" <<'EOF'
+    cat >"$SANDBOX/bin/dkms" <<'EOF'
 #!/bin/bash
 if [ "${1:-}" = "status" ] && [ -f "$SANDBOX/dkms_status" ]; then
     cat "$SANDBOX/dkms_status"
@@ -65,7 +74,7 @@ EOF
     chmod +x "$SANDBOX/bin/dkms"
 
     # Fake systemctl: is-enabled/is-active driven by $SANDBOX/svc_* files
-    cat > "$SANDBOX/bin/systemctl" <<'EOF'
+    cat >"$SANDBOX/bin/systemctl" <<'EOF'
 #!/bin/bash
 cmd="${1:-}"
 case "$cmd" in
@@ -77,8 +86,8 @@ EOF
     chmod +x "$SANDBOX/bin/systemctl"
 
     # Default: no GPU, secure boot disabled
-    : > "$SANDBOX/lspci_gpus"
-    echo "SecureBoot disabled" > "$SANDBOX/mokutil_state"
+    : >"$SANDBOX/lspci_gpus"
+    echo "SecureBoot disabled" >"$SANDBOX/mokutil_state"
 }
 
 cleanup_sandbox() {
@@ -98,7 +107,7 @@ run_install() {
         SYSTEMD_DIR="$SANDBOX/etc" \
         UDEV_RULE="$SANDBOX/udev/99-phy-gen2-injector.rules" \
         VERSION_FILE="$SANDBOX/varlib/version" \
-        bash "$INSTALL_SH" "$@" > "$SANDBOX/out" 2>&1
+        bash "$INSTALL_SH" "$@" >"$SANDBOX/out" 2>&1
     return $?
 }
 
@@ -108,7 +117,7 @@ run_install() {
 
 test_no_gpu() {
     new_sandbox
-    : > "$SANDBOX/lspci_gpus"   # no GPU
+    : >"$SANDBOX/lspci_gpus" # no GPU
     run_install --dry-run
     local rc=$?
     if [ $rc -eq 0 ] && grep -q "No CMP 30HX" "$SANDBOX/out"; then
@@ -121,7 +130,7 @@ test_no_gpu() {
 
 test_one_gpu() {
     new_sandbox
-    echo "0000:01:00.0 3D controller: NVIDIA Corporation TU116 [CMP 30HX] [10de:2189] (rev a1)" > "$SANDBOX/lspci_gpus"
+    echo "0000:01:00.0 3D controller: NVIDIA Corporation TU116 [CMP 30HX] [10de:2189] (rev a1)" >"$SANDBOX/lspci_gpus"
     run_install --dry-run
     local rc=$?
     if [ $rc -eq 0 ] && grep -q "0000:01:00.0" "$SANDBOX/out"; then
@@ -134,7 +143,7 @@ test_one_gpu() {
 
 test_two_gpus() {
     new_sandbox
-    cat > "$SANDBOX/lspci_gpus" <<'EOF'
+    cat >"$SANDBOX/lspci_gpus" <<'EOF'
 0000:01:00.0 3D controller: NVIDIA Corporation TU116 [CMP 30HX] [10de:2189] (rev a1)
 0000:02:00.0 3D controller: NVIDIA Corporation TU116 [CMP 30HX] [10de:2189] (rev a1)
 EOF
@@ -152,7 +161,7 @@ EOF
 
 test_secure_boot_enabled() {
     new_sandbox
-    echo "SecureBoot enabled" > "$SANDBOX/mokutil_state"
+    echo "SecureBoot enabled" >"$SANDBOX/mokutil_state"
     run_install --dry-run
     local rc=$?
     if [ $rc -eq 0 ] && grep -q "Secure Boot: enabled" "$SANDBOX/out" && grep -qi "MOK" "$SANDBOX/out"; then
@@ -165,7 +174,7 @@ test_secure_boot_enabled() {
 
 test_unknown_distro() {
     new_sandbox
-    cat > "$SANDBOX/etc/os-release" <<'EOF'
+    cat >"$SANDBOX/etc/os-release" <<'EOF'
 ID=weirdos
 PRETTY_NAME="WeirdOS 1.0"
 EOF
@@ -182,7 +191,7 @@ EOF
 test_missing_deps() {
     new_sandbox
     # Realistic Fedora distro so dep_package resolves real package names
-    cat > "$SANDBOX/etc/os-release" <<'EOF'
+    cat >"$SANDBOX/etc/os-release" <<'EOF'
 ID=fedora
 PRETTY_NAME="Fedora 44"
 EOF
@@ -202,11 +211,11 @@ test_paths_with_spaces() {
     # Recreate sandbox under a path with spaces
     local spaced="$SANDBOX/path with spaces"
     mkdir -p "$spaced/bin" "$spaced/etc" "$spaced/src" "$spaced/modules" \
-             "$spaced/varlib" "$spaced/localbin" "$spaced/udev"
+        "$spaced/varlib" "$spaced/localbin" "$spaced/udev"
     cp "$SANDBOX/bin/"* "$spaced/bin/" 2>/dev/null || true
-    : > "$spaced/lspci_gpus"
-    echo "0000:01:00.0 3D controller: NVIDIA [10de:2189]" > "$spaced/lspci_gpus"
-    echo "SecureBoot disabled" > "$spaced/mokutil_state"
+    : >"$spaced/lspci_gpus"
+    echo "0000:01:00.0 3D controller: NVIDIA [10de:2189]" >"$spaced/lspci_gpus"
+    echo "SecureBoot disabled" >"$spaced/mokutil_state"
 
     env SANDBOX="$spaced" \
         PATH="$spaced/bin:$PATH" \
@@ -217,7 +226,7 @@ test_paths_with_spaces() {
         SYSTEMD_DIR="$spaced/etc" \
         UDEV_RULE="$spaced/udev/99-phy-gen2-injector.rules" \
         VERSION_FILE="$spaced/varlib/version" \
-        bash "$INSTALL_SH" --dry-run > "$spaced/out" 2>&1
+        bash "$INSTALL_SH" --dry-run >"$spaced/out" 2>&1
     local rc=$?
     if [ $rc -eq 0 ] && grep -q "0000:01:00.0" "$spaced/out"; then
         pass "paths with spaces: dry-run works"
@@ -230,7 +239,7 @@ test_paths_with_spaces() {
 
 test_dry_run_no_side_effects() {
     new_sandbox
-    echo "0000:01:00.0 3D controller: NVIDIA [10de:2189]" > "$SANDBOX/lspci_gpus"
+    echo "0000:01:00.0 3D controller: NVIDIA [10de:2189]" >"$SANDBOX/lspci_gpus"
     run_install --dry-run
     local rc=$?
     # No files should have been created in the sandbox target dirs
@@ -255,14 +264,14 @@ test_install_idempotent() {
         return
     fi
     new_sandbox
-    echo "0000:01:00.0 3D controller: NVIDIA [10de:2189]" > "$SANDBOX/lspci_gpus"
+    echo "0000:01:00.0 3D controller: NVIDIA [10de:2189]" >"$SANDBOX/lspci_gpus"
     run_install --yes
     local rc1=$?
     run_install --yes
     local rc2=$?
     # Service file should exist exactly once (not duplicated)
     local svc_count
-    svc_count="$(ls "$SANDBOX/etc/" 2>/dev/null | grep -c "phy-gen2-injector.service" || true)"
+    svc_count="$(find "$SANDBOX/etc/" -maxdepth 1 -name 'phy-gen2-injector.service' 2>/dev/null | wc -l)"
     if [ $rc1 -eq 0 ] && [ $rc2 -eq 0 ] && [ "$svc_count" -le 1 ]; then
         pass "install idempotency: re-run does not duplicate service"
     else

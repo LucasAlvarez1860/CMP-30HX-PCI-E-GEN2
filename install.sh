@@ -25,10 +25,17 @@ set -euo pipefail
 
 # Colors (disabled when not a TTY)
 if [ -t 1 ]; then
-    RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'
-    BLUE='\033[0;34m'; NC='\033[0m'
+    RED='\033[0;31m'
+    GREEN='\033[0;32m'
+    YELLOW='\033[1;33m'
+    BLUE='\033[0;34m'
+    NC='\033[0m'
 else
-    RED=''; GREEN=''; YELLOW=''; BLUE=''; NC=''
+    RED=''
+    GREEN=''
+    YELLOW=''
+    BLUE=''
+    NC=''
 fi
 
 # Paths and identity (overridable via environment for testing)
@@ -54,19 +61,19 @@ NO_DEPS=false
 
 for arg in "$@"; do
     case "$arg" in
-        --uninstall) DO_UNINSTALL=true ;;
-        --dry-run)   DRY_RUN=true ;;
-        --yes|-y)    AUTO_YES=true ;;
-        --no-deps)   NO_DEPS=true ;;
-        --help|-h)
-            sed -n '2,20p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
-            exit 0
-            ;;
-        *)
-            echo -e "${RED}Unknown option: $arg${NC}" >&2
-            echo "Use --help to see available options" >&2
-            exit 1
-            ;;
+    --uninstall) DO_UNINSTALL=true ;;
+    --dry-run) DRY_RUN=true ;;
+    --yes | -y) AUTO_YES=true ;;
+    --no-deps) NO_DEPS=true ;;
+    --help | -h)
+        sed -n '2,20p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+        exit 0
+        ;;
+    *)
+        echo -e "${RED}Unknown option: $arg${NC}" >&2
+        echo "Use --help to see available options" >&2
+        exit 1
+        ;;
     esac
 done
 
@@ -114,16 +121,16 @@ detect_distro() {
     fi
 
     case "$DISTRO_ID" in
-        fedora|nobara|rhel|centos|rocky|almalinux) PKG_MGR="dnf" ;;
-        debian|ubuntu|mint|pop|elementary|zorin)  PKG_MGR="apt" ;;
-        arch|manjaro|endeavouros)                  PKG_MGR="pacman" ;;
-        *)
-            case "$DISTRO_LIKE" in
-                *fedora*|*rhel*) PKG_MGR="dnf" ;;
-                *debian*|*ubuntu*) PKG_MGR="apt" ;;
-                *arch*) PKG_MGR="pacman" ;;
-            esac
-            ;;
+    fedora | nobara | rhel | centos | rocky | almalinux) PKG_MGR="dnf" ;;
+    debian | ubuntu | mint | pop | elementary | zorin) PKG_MGR="apt" ;;
+    arch | manjaro | endeavouros) PKG_MGR="pacman" ;;
+    *)
+        case "$DISTRO_LIKE" in
+        *fedora* | *rhel*) PKG_MGR="dnf" ;;
+        *debian* | *ubuntu*) PKG_MGR="apt" ;;
+        *arch*) PKG_MGR="pacman" ;;
+        esac
+        ;;
     esac
 }
 
@@ -131,25 +138,28 @@ detect_distro() {
 dep_package() {
     local dep="$1"
     case "$PKG_MGR" in
-        dnf)
-            case "$dep" in
-                headers) echo "kernel-devel-$(uname -r)" ;;
-                toolchain) echo "gcc make" ;;
-                dkms) echo "dkms" ;;
-            esac ;;
-        apt)
-            case "$dep" in
-                headers) echo "linux-headers-$(uname -r)" ;;
-                toolchain) echo "build-essential" ;;
-                dkms) echo "dkms" ;;
-            esac ;;
-        pacman)
-            case "$dep" in
-                headers) echo "linux-headers" ;;
-                toolchain) echo "base-devel" ;;
-                dkms) echo "dkms" ;;
-            esac ;;
-        *) echo "" ;;
+    dnf)
+        case "$dep" in
+        headers) echo "kernel-devel-$(uname -r)" ;;
+        toolchain) echo "gcc make" ;;
+        dkms) echo "dkms" ;;
+        esac
+        ;;
+    apt)
+        case "$dep" in
+        headers) echo "linux-headers-$(uname -r)" ;;
+        toolchain) echo "build-essential" ;;
+        dkms) echo "dkms" ;;
+        esac
+        ;;
+    pacman)
+        case "$dep" in
+        headers) echo "linux-headers" ;;
+        toolchain) echo "base-devel" ;;
+        dkms) echo "dkms" ;;
+        esac
+        ;;
+    *) echo "" ;;
     esac
 }
 
@@ -215,14 +225,14 @@ check_compatibility() {
     #   7.3.x  -> Nobara/Fedora, v1.1 physically tested, v2.0 builds
     # Everything else is "untested" (not claimed compatible).
     case "$kernel_version" in
-        6.12.*|7.3.*) echo "tested" ;;
-        *)
-            if [ "$kmajor" -ge 6 ] 2>/dev/null; then
-                echo "untested"
-            else
-                echo "untested"
-            fi
-            ;;
+    6.12.* | 7.3.*) echo "tested" ;;
+    *)
+        if [ "$kmajor" -ge 6 ] 2>/dev/null; then
+            echo "untested"
+        else
+            echo "untested"
+        fi
+        ;;
     esac
 }
 
@@ -231,7 +241,7 @@ check_compatibility() {
 # ==========================================
 check_secure_boot() {
     if command -v mokutil >/dev/null 2>&1; then
-        if mokutil --sb-state 2>/dev/null | grep -qi "SecureBoot enabled"; then
+        if grep -qi "SecureBoot enabled" <<<"$(mokutil --sb-state 2>/dev/null)"; then
             echo "enabled"
             return
         fi
@@ -286,7 +296,7 @@ do_uninstall() {
     fi
 
     # 2. Remove the loaded module
-    if lsmod 2>/dev/null | grep -q "^${MODULE_NAME} "; then
+    if grep -q "^${MODULE_NAME} " <<<"$(lsmod 2>/dev/null)"; then
         echo "  Removing loaded module..."
         if ! rmmod "$MODULE_NAME"; then
             echo -e "  ${RED}ERROR: failed to rmmod ${MODULE_NAME}${NC}" >&2
@@ -298,7 +308,7 @@ do_uninstall() {
     if command -v dkms >/dev/null 2>&1; then
         local ver
         for ver in "$DKMS_VERSION" "1.1" "1.0"; do
-            if dkms status 2>/dev/null | grep -q "${DKMS_MODULE}/${ver}"; then
+            if grep -q "${DKMS_MODULE}/${ver}" <<<"$(dkms status 2>/dev/null)"; then
                 echo "  Removing DKMS ${DKMS_MODULE}/${ver}..."
                 if ! dkms remove -m "$DKMS_MODULE" -v "$ver" --all; then
                     echo -e "  ${RED}ERROR: failed to dkms remove ${ver}${NC}" >&2
@@ -312,8 +322,8 @@ do_uninstall() {
     echo "  Removing project files..."
     local f
     for f in "${SYSTEMD_DIR}/${SERVICE_NAME}.service" \
-             "$HELPER" \
-             "$UDEV_RULE"; do
+        "$HELPER" \
+        "$UDEV_RULE"; do
         if [ -e "$f" ]; then
             if rm -f "$f"; then
                 echo "    removed $f"
@@ -326,7 +336,7 @@ do_uninstall() {
 
     # Remove DKMS source trees for this project only
     local src
-    for src in "${DKMS_SRC_DIR}"/${DKMS_MODULE}-*; do
+    for src in "${DKMS_SRC_DIR}/${DKMS_MODULE}"-*; do
         [ -e "$src" ] || continue
         if rm -rf "$src"; then
             echo "    removed $src"
@@ -431,7 +441,7 @@ do_dry_run() {
 # Helper script (installed to /usr/local/bin)
 # ==========================================
 write_helper() {
-    cat > "$HELPER" << 'HELPER_EOF'
+    cat >"$HELPER" <<'HELPER_EOF'
 #!/bin/bash
 # phy-gen2-injector.sh - Wait for nvidia module and inject PHY Gen2
 # Used by phy-gen2-injector.service (v2.0)
@@ -522,19 +532,21 @@ do_install() {
         fi
         if confirm "  Install now?"; then
             case "$PKG_MGR" in
-                dnf)    dnf install -y "${MISSING_PKGS[@]}" ;;
-                apt)    apt update && apt install -y "${MISSING_PKGS[@]}" ;;
-                pacman) pacman -S --noconfirm "${MISSING_PKGS[@]}" ;;
-                *)      echo -e "${RED}Unknown package manager.${NC}" >&2; exit 1 ;;
+            dnf) dnf install -y "${MISSING_PKGS[@]}" ;;
+            apt) apt update && apt install -y "${MISSING_PKGS[@]}" ;;
+            pacman) pacman -S --noconfirm "${MISSING_PKGS[@]}" ;;
+            *)
+                echo -e "${RED}Unknown package manager.${NC}" >&2; exit 1
+                ;;
             esac
             echo -e "  ${GREEN}✓${NC} Packages installed"
         else
             echo -e "  ${RED}Installation cancelled.${NC}"
             echo "  Install manually with:"
             case "$PKG_MGR" in
-                dnf)    echo "    dnf install ${MISSING_PKGS[*]}" ;;
-                apt)    echo "    apt install ${MISSING_PKGS[*]}" ;;
-                pacman) echo "    pacman -S ${MISSING_PKGS[*]}" ;;
+            dnf) echo "    dnf install ${MISSING_PKGS[*]}" ;;
+            apt) echo "    apt install ${MISSING_PKGS[*]}" ;;
+            pacman) echo "    pacman -S ${MISSING_PKGS[*]}" ;;
             esac
             exit 1
         fi
@@ -554,9 +566,11 @@ do_install() {
     local compat
     compat="$(check_compatibility)"
     case "$compat" in
-        tested)        echo -e "  ${GREEN}✓${NC} Compatibility: tested combination" ;;
-        untested)      echo -e "  ${YELLOW}⚠${NC} Compatibility: UNTESTED combination (proceed with caution)" ;;
-        incompatible)  echo -e "  ${RED}✗${NC} Compatibility: INCOMPATIBLE - aborting" >&2; exit 1 ;;
+    tested) echo -e "  ${GREEN}✓${NC} Compatibility: tested combination" ;;
+    untested) echo -e "  ${YELLOW}⚠${NC} Compatibility: UNTESTED combination (proceed with caution)" ;;
+    incompatible)
+        echo -e "  ${RED}✗${NC} Compatibility: INCOMPATIBLE - aborting" >&2; exit 1
+        ;;
     esac
 
     # --- 3. Secure Boot ---
@@ -579,7 +593,7 @@ do_install() {
     # The kernel build system does not support spaces in paths.
     cp "${SCRIPT_DIR}/${MODULE_NAME}.c" "$build_dir/"
     cp "${SCRIPT_DIR}/Makefile" "$build_dir/"
-    cp -r "${SCRIPT_DIR}/include" "$build_dir/"
+    cp -R "${SCRIPT_DIR}/include" "$build_dir/"
     (
         cd "$build_dir"
         make 2>&1 | tee /tmp/phy_gen2_build.log
@@ -597,10 +611,10 @@ do_install() {
     mkdir -p "$dkms_src"
     cp "${build_dir}/${MODULE_NAME}.c" "$dkms_src/"
     cp "${build_dir}/Makefile" "$dkms_src/"
-    cp -r "${build_dir}/include" "$dkms_src/"
+    cp -R "${build_dir}/include" "$dkms_src/"
     rm -rf "$build_dir"
 
-    cat > "$dkms_src/dkms.conf" << DKMS_EOF
+    cat >"$dkms_src/dkms.conf" <<DKMS_EOF
 PACKAGE_NAME="${DKMS_MODULE}"
 PACKAGE_VERSION="${DKMS_VERSION}"
 AUTOINSTALL=yes
@@ -615,7 +629,7 @@ DKMS_EOF
     # Register with DKMS (idempotent: ignore "already exists")
     dkms add -m "$DKMS_MODULE" -v "$DKMS_VERSION" 2>&1 | grep -vi "already" || true
 
-    if dkms build -m "$DKMS_MODULE" -v "$DKMS_VERSION" --force > /tmp/dkms_build.log 2>&1; then
+    if dkms build -m "$DKMS_MODULE" -v "$DKMS_VERSION" --force >/tmp/dkms_build.log 2>&1; then
         dkms install -m "$DKMS_MODULE" -v "$DKMS_VERSION" --force 2>&1 | tail -3
         echo -e "  ${GREEN}✓${NC} Module installed via DKMS"
     else
@@ -627,7 +641,7 @@ DKMS_EOF
         manual_dir="$(mktemp -d)"
         cp "${SCRIPT_DIR}/${MODULE_NAME}.c" "$manual_dir/"
         cp "${SCRIPT_DIR}/Makefile" "$manual_dir/"
-        cp -r "${SCRIPT_DIR}/include" "$manual_dir/"
+        cp -R "${SCRIPT_DIR}/include" "$manual_dir/"
         (cd "$manual_dir" && make >/dev/null 2>&1)
         if [ -f "${manual_dir}/${MODULE_NAME}.ko" ]; then
             cp "${manual_dir}/${MODULE_NAME}.ko" "${MODULES_DIR}/$(uname -r)/updates/dkms/"
@@ -646,7 +660,7 @@ DKMS_EOF
     write_helper
     echo -e "  ${GREEN}✓${NC} Helper: $HELPER"
 
-    cat > "${SYSTEMD_DIR}/${SERVICE_NAME}.service" << SERVICE_EOF
+    cat >"${SYSTEMD_DIR}/${SERVICE_NAME}.service" <<SERVICE_EOF
 [Unit]
 Description=PHY Gen2 Injector for NVIDIA CMP 30HX
 After=multi-user.target
@@ -664,7 +678,7 @@ SERVICE_EOF
     systemctl enable "$SERVICE_NAME"
     echo -e "  ${GREEN}✓${NC} Service enabled: ${SERVICE_NAME}.service"
 
-    cat > "$UDEV_RULE" << 'UDEV_EOF'
+    cat >"$UDEV_RULE" <<'UDEV_EOF'
 # Load phy_gen2_injector when a CMP 30HX (10de:2189) is detected.
 # Covers hotplug: the systemd service handles boot, this handles the
 # card appearing later without a reboot.
@@ -676,7 +690,7 @@ UDEV_EOF
 
     # Record installed version (idempotency marker)
     mkdir -p "$(dirname "$VERSION_FILE")"
-    echo "${DKMS_VERSION}" > "$VERSION_FILE"
+    echo "${DKMS_VERSION}" >"$VERSION_FILE"
 
     echo ""
     echo -e "${BLUE}==========================================${NC}"

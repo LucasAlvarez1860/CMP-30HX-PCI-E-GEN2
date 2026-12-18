@@ -54,7 +54,6 @@ echo "[2] Per-card status..."
 echo ""
 
 ALL_GEN2=true
-ANY_ISSUE=false
 
 while IFS= read -r line; do
     [ -z "$line" ] && continue
@@ -70,21 +69,21 @@ while IFS= read -r line; do
         echo "    Negotiated link: $cur_speed x$cur_width"
 
         case "$cur_speed" in
-            *"5.0"*)
-                echo "    Gen2:           ACTIVE (5.0 GT/s)"
-                ;;
-            *"2.5"*)
-                echo "    Gen2:           not active (Gen1, 2.5 GT/s)"
-                ALL_GEN2=false
-                ;;
-            *)
-                echo "    Gen2:           unknown speed ($cur_speed)"
-                ALL_GEN2=false
-                ;;
+        *"5.0"*)
+            echo "    Gen2:           ACTIVE (5.0 GT/s)"
+            ;;
+        *"2.5"*)
+            echo "    Gen2:           not active (Gen1, 2.5 GT/s)"
+            ALL_GEN2=false
+            ;;
+        *)
+            echo "    Gen2:           unknown speed ($cur_speed)"
+            ALL_GEN2=false
+            ;;
         esac
     else
         echo "    Negotiated link: unavailable (sysfs)"
-        ANY_ISSUE=true
+        ALL_GEN2=false
     fi
 
     # Max capability (for reference)
@@ -101,7 +100,7 @@ while IFS= read -r line; do
     fi
 
     echo ""
-done <<< "$GPU_LINES"
+done <<<"$GPU_LINES"
 
 # ------------------------------------------------------------------
 # 3. phy_gen2_injector module state
